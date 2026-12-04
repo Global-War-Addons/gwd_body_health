@@ -1,0 +1,10 @@
+<w>
+    <!-- 16:9 variant of gwd_body_health.xml (the engine takes it on a wide screen): the same layout, the x and the widths are
+         scaled by 0.75. -->
+    <gwd_bh_head x="30" y="640" width="11" height="14" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_head>
+    <gwd_bh_torso x="28" y="656" width="14" height="26" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_torso>
+    <gwd_bh_l_arm x="18" y="656" width="9" height="26" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_l_arm>
+    <gwd_bh_r_arm x="44" y="656" width="9" height="26" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_r_arm>
+    <gwd_bh_l_leg x="28" y="684" width="6" height="30" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_l_leg>
+    <gwd_bh_r_leg x="36" y="684" width="6" height="30" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_r_leg>
+</w>

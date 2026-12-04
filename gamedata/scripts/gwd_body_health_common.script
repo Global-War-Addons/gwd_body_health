@@ -1,0 +1,95 @@
+-- gwd_body_health_common - shared constants, options, config readers and the log of the gwd_body_health addon.
+--
+-- Kept apart from the entry module so that the other modules of the addon can read the options without requiring the
+-- entry module at load time.
+
+ADDON_ID = "gwd_body_health"
+
+-- Options tab: caption is the string ui_mm_<id of the tab> (st_gwd_body_health.xml); values live in axr_options.ltx
+OPT_TAB = "gwd_body_health"
+OPT_TAB_ORDER = 989
+
+-- Tuning (bones, hit types, penalties) and the table "item -> healing"; both are in gamedata\configs of the addon
+CONFIG_FILE = "gwd_body_health.ltx"
+ITEMS_FILE = "gwd_body_health_items.ltx"
+
+-- Version of the save format of addons.state (not the version of the addon)
+STATE_VERSION = 1
+
+-- Health of one body part is 0..PART_MAX
+PART_MAX = 100
+PARTS = {"head", "torso", "l_arm", "r_arm", "l_leg", "r_leg"}
+PART_SET = {head = true, torso = true, l_arm = true, r_arm = true, l_leg = true, r_leg = true}
+
+-- Defaults, borders and ids of the options (id of the option = <addon id>_<name>)
+OPT = {
+  enable = {default = true},
+  hud_mode = {default = "hurt"}, -- always | hurt | off
+  limp_threshold = {default = 50, min = 10, max = 90}, -- a leg below this health (%) starts to limp
+  limp_strength_pct = {default = 100, min = 0, max = 200}, -- how strong the leg penalty is, percent
+  tremor_enable = {default = true},
+  tremor_strength_pct = {default = 100, min = 25, max = 300}, -- how often the arms shake while aiming, percent
+  head_effect = {default = true},
+  torso_weight_penalty = {default = true},
+  regen_enable = {default = true},
+  regen_per_hour = {default = 30, min = 0, max = 120}, -- points of one part per game hour (30 = 0.5 per game minute)
+  damage_scale_pct = {default = 100, min = 10, max = 300}, -- how much of a hit goes to the parts, percent
+  lethal_head_torso = {default = false} -- head or torso at 0 kills the actor (the "hard" mode, off by default)
+}
+
+function log(fmt, ...)
+  utils.debug("[addon:" .. ADDON_ID .. "] " .. fmt, ...)
+end
+
+function opt(name)
+  local def = OPT[name]
+  local v = addons.options.get(OPT_TAB .. ":" .. ADDON_ID .. "_" .. name)
+  if v == nil then
+    return def.default
+  end
+  return v
+end
+
+function enabled()
+  return opt("enable") and true or false
+end
+
+-- Table of the save (addons.state): always asked again, the table is replaced after a save is loaded
+function data()
+  local st = addons.state(ADDON_ID)
+  if not st then
+    return nil
+  end
+  return st:data()
+end
+
+-- configs\gwd_body_health.ltx, read once per Lua state
+local cfg_ini = nil
+function config()
+  if not cfg_ini then
+    cfg_ini = ini_file(CONFIG_FILE)
+  end
+  return cfg_ini
+end
+
+-- Number from the tuning file or the default (the file may be edited by hand or by a patch)
+function cfg_num(section, key, default)
+  local ini = config()
+  if ini and ini:section_exist(section) then
+    local v = ini:r_float_ex(section, key)
+    if type(v) == "number" then
+      return v
+    end
+  end
+  return default
+end
+
+function clamp(v, lo, hi)
+  if v < lo then
+    return lo
+  end
+  if v > hi then
+    return hi
+  end
+  return v
+end

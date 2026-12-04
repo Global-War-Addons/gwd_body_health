@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Strings of the gwd_body_health addon (English). The same ids must be in text\rus\: there is no fallback to another language.
+  Option captions - ui_mm_<option id>, hints - ui_mm_<option id>_hint, the tab caption - ui_mm_gwd_body_health,
+  the items of a list - ui_mm_list_<option id>_item_<value>.
+-->
+<string_table>
+    <string id="ui_mm_gwd_body_health">
+        <text>Body health</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_enable">
+        <text>Health by body parts</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_enable_hint">
+        <text>Damage is counted per part of the body (head, torso, arms, legs); damaged parts give penalties. Off: nothing is counted and all penalties are taken back.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_hud_mode">
+        <text>Body indicator on the screen</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_hud_mode_hint">
+        <text>Six colored blocks: green - healthy, yellow - hurt, red - badly hurt, dark red - the part is out.</text>
+    </string>
+    <string id="ui_mm_list_gwd_body_health_hud_mode_item_always">
+        <text>Always</text>
+    </string>
+    <string id="ui_mm_list_gwd_body_health_hud_mode_item_hurt">
+        <text>While hurt</text>
+    </string>
+    <string id="ui_mm_list_gwd_body_health_hud_mode_item_off">
+        <text>Off</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_limp_threshold">
+        <text>Penalties start below, % of a part</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_limp_threshold_hint">
+        <text>A part with less health than this has its penalty; the penalty grows to the full one at zero health.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_limp_strength_pct">
+        <text>Leg penalty strength, %</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_limp_strength_pct_hint">
+        <text>How much a hurt leg slows the run, the sprint and the jump. 0 - no limp at all; with a leg out the jump is gone.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_tremor_enable">
+        <text>Shaking arms</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_tremor_enable_hint">
+        <text>Hurt arms shake the camera while you aim.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_tremor_strength_pct">
+        <text>Arm shaking frequency, %</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_tremor_strength_pct_hint">
+        <text>How often the camera shakes while aiming with hurt arms.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_head_effect">
+        <text>Blurred vision from a head injury</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_head_effect_hint">
+        <text>A hurt head from time to time blurs the screen (a worse injury - more often).</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_torso_weight_penalty">
+        <text>Torso injury lowers the carry weight</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_torso_weight_penalty_hint">
+        <text>A hurt torso lowers the weight you can carry before you get overloaded.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_regen_enable">
+        <text>Parts recover by themselves</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_regen_enable_hint">
+        <text>Slowly, by the game time; stops while you bleed.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_regen_per_hour">
+        <text>Recovery, points per game hour</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_regen_per_hour_hint">
+        <text>How many of 100 points every hurt part recovers in a game hour (30 - 0.5 per game minute).</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_damage_scale_pct">
+        <text>Damage to parts, %</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_damage_scale_pct_hint">
+        <text>How much of the damage you take goes to the body parts. The health bar itself is not changed.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_lethal_head_torso">
+        <text>Hard mode: death by head or torso</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_lethal_head_torso_hint">
+        <text>Head or torso down to zero kills you even if the health bar is not empty. Off: a part only gives penalties.</text>
+    </string>
+    <string id="st_gwd_bh_part_head">
+        <text>head</text>
+    </string>
+    <string id="st_gwd_bh_part_torso">
+        <text>torso</text>
+    </string>
+    <string id="st_gwd_bh_part_l_arm">
+        <text>left arm</text>
+    </string>
+    <string id="st_gwd_bh_part_r_arm">
+        <text>right arm</text>
+    </string>
+    <string id="st_gwd_bh_part_l_leg">
+        <text>left leg</text>
+    </string>
+    <string id="st_gwd_bh_part_r_leg">
+        <text>right leg</text>
+    </string>
+    <string id="st_gwd_bh_msg_limp">
+        <text>The leg is badly hurt: you are limping.</text>
+    </string>
+    <string id="st_gwd_bh_msg_healed">
+        <text>Treated: %s.</text>
+    </string>
+    <string id="st_gwd_bh_msg_no_part">
+        <text>No part of the body needed treatment.</text>
+    </string>
+    <string id="st_gwd_bh_cmd_hurt_help">
+        <text>Hurt a body part: gwd_body_health_hurt head|torso|l_arm|r_arm|l_leg|r_leg POINTS (for testing).</text>
+    </string>
+    <string id="st_gwd_bh_cmd_reset_help">
+        <text>Restore all body parts to full health (for testing).</text>
+    </string>
+</string_table>

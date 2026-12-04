@@ -1,0 +1,80 @@
+; gwd_body_health: настройка частей тела. Читается скриптами аддона (gwd_body_health_common.cfg_num и r_line).
+; Части: head, torso, l_arm, r_arm, l_leg, r_leg. Лечение предметами - в gwd_body_health_items.ltx.
+
+[general]
+; Потерянное здоровье актора (0..1, уже с учётом брони и шлема) -> очки части 0..100:
+; очки = потерянное здоровье * hit_to_points * hit_scale * dmg_mult. Потеря 0.3 в ногу при 120 = ~36 очков.
+; (amount из actor_on_hit_callback - сила хита ДО брони, поэтому берётся разница здоровья актора за кадр)
+hit_to_points = 120
+; Удар слабее этого числа очков не считается (шум от мелких хитов)
+min_points = 0.5
+
+; Кость модели актора -> часть. Имена взяты из [actor_damage] configs\creatures\actor.ltx (там те же кости со своими
+; множителями). Кость, которой нет в списке, считается торсом. Пальцы (bip01_*_finger*) в actor_damage имеют hit_scale 0
+; и в урон не попадают, поэтому не перечислены.
+[bones]
+bip01_head = head
+bip01_neck = head
+eyelid_1 = head
+eye_left = head
+eye_right = head
+jaw_1 = head
+bip01_pelvis = torso
+bip01_spine = torso
+bip01_spine1 = torso
+bip01_spine2 = torso
+bip01_l_clavicle = l_arm
+bip01_l_upperarm = l_arm
+bip01_l_forearm = l_arm
+bip01_l_hand = l_arm
+bip01_r_clavicle = r_arm
+bip01_r_upperarm = r_arm
+bip01_r_forearm = r_arm
+bip01_r_hand = r_arm
+bip01_l_thigh = l_leg
+bip01_l_calf = l_leg
+bip01_l_foot = l_leg
+bip01_l_toe0 = l_leg
+bip01_r_thigh = r_leg
+bip01_r_calf = r_leg
+bip01_r_foot = r_leg
+bip01_r_toe0 = r_leg
+
+; Множитель урона по типу хита (0 - не считать). Имена типов - как в hit.* движка. Радиация, пси и химия не делятся на
+; части тела: это не раны. Ожог (burn) и лёгкий ожог по умолчанию тоже не считаются: аномалии бьют по всему телу.
+[hit_scale]
+fire_wound = 1.0
+wound = 1.0
+strike = 1.0
+explosion = 1.0
+burn = 0
+light_burn = 0
+shock = 0
+radiation = 0
+telepatic = 0
+chemical_burn = 0
+
+; Множитель урона по части: голова хрупче, торс прочнее
+[dmg_mult]
+head = 1.5
+torso = 0.8
+l_arm = 1.0
+r_arm = 1.0
+l_leg = 1.0
+r_leg = 1.0
+
+; Сила штрафов. Доли от базового значения (0.4 = на 40% медленнее при полностью выбитой ноге), потолки в скриптах.
+; Штраф начинается ниже порога limp_threshold (опция) и растёт линейно до нуля здоровья части.
+[fx]
+run_max = 0.4
+sprint_max = 0.6
+jump_max = 0.35
+; На сколько кг уменьшается max_walk_weight актора при торсе на нуле
+weight_max_kg = 15
+; Тряска при прицеливании: секунд между встряхами при слегка повреждённой руке и при выбитой
+tremor_slow_s = 8
+tremor_fast_s = 2
+; Размытие при повреждённой голове: секунд между эффектами; от этой степени повреждения (0..1) добавляется шок камеры
+head_slow_s = 40
+head_fast_s = 12
+head_shock_severity = 0.75

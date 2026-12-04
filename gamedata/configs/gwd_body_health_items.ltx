@@ -1,0 +1,30 @@
+; gwd_body_health: что лечат предметы. Секция = секция предмета из configs\misc\items\medical.ltx.
+;   mode   = worst - самая раненая часть (из разрешённых), all - все повреждённые части
+;   amount = сколько очков здоровья (0..100) добавляется части
+;   parts  = необязательно: список разрешённых частей через запятую (по умолчанию все)
+; Само действие предмета (кровотечение, здоровье) делает база - аддон только добавляет лечение частей тела.
+; Своего предмета в списке нет - он части не лечит. Другой аддон может добавить секцию через DLTX.
+
+[bandage]
+mode = worst
+amount = 15
+
+[bio_bandage]
+mode = worst
+amount = 25
+
+[medkit]
+mode = all
+amount = 15
+
+[medkit_army]
+mode = all
+amount = 30
+
+[medkit_scientic]
+mode = all
+amount = 25
+
+[medkit_elite]
+mode = all
+amount = 40

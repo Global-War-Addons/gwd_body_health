@@ -1,0 +1,88 @@
+-- gwd_body_health_hud - the HUD widget: six colored blocks (head, torso, arms, legs) in the form of a small figure.
+--
+-- No new art: a block is a static with the white texture of the base (ui\gw_music_white) painted with SetTextureColor.
+-- The layout is in configs\ui\gwd_body_health.xml (and _16.xml for the wide screens).
+
+local common = gwd_body_health_common
+local parts = gwd_body_health_parts
+
+WIDGET_ID = "gwd_body_health_hud"
+XML_FILE = "gwd_body_health.xml"
+
+-- Colors (a, r, g, b) by the state of a part
+local COLOR_OK = {230, 80, 200, 80}
+local COLOR_WARN = {230, 230, 200, 40}
+local COLOR_BAD = {230, 220, 50, 40}
+local COLOR_GONE = {230, 90, 20, 20}
+-- Health (%) borders of the colors
+local LIMIT_OK = 66
+local LIMIT_WARN = 33
+
+local function color_for(h)
+  if h >= LIMIT_OK then
+    return COLOR_OK
+  end
+  if h >= LIMIT_WARN then
+    return COLOR_WARN
+  end
+  if h > 0 then
+    return COLOR_BAD
+  end
+  return COLOR_GONE
+end
+
+-- create: the window is made anew on the start of every level
+local function update(wnd, delta_ms, id)
+  for _, part in ipairs(common.PARTS) do
+    local c = color_for(parts.get(part))
+    if wnd.shown[part] ~= c then
+      wnd.shown[part] = c
+      wnd.blocks[part]:SetTextureColor(GetARGB(c[1], c[2], c[3], c[4]))
+    end
+  end
+end
+
+local function create(id)
+  local wnd, xml = addons.hud_window(XML_FILE)
+  if not wnd then
+    return nil
+  end
+  wnd.blocks = {}
+  -- The color shown now by a block: the color is set only when it changes
+  wnd.shown = {}
+  for _, part in ipairs(common.PARTS) do
+    wnd.blocks[part] = xml:InitStatic("gwd_bh_" .. part, wnd)
+  end
+  -- Paint at once: the first shown frame must not be white
+  update(wnd, 0, id)
+  return wnd
+end
+
+local function visible(id)
+  if not common.enabled() then
+    return false
+  end
+  local mode = common.opt("hud_mode")
+  if mode == "off" then
+    return false
+  end
+  if mode == "always" then
+    return true
+  end
+  return parts.any_hurt()
+end
+
+function register()
+  addons.register_hud_widget({
+    id = WIDGET_ID,
+    create = create,
+    update = update,
+    visible = visible,
+    period = 300,
+    order = 500
+  })
+end
+
+function unregister()
+  addons.unregister_hud_widget(WIDGET_ID)
+end

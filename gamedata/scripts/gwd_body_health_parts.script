@@ -1,0 +1,373 @@
+-- gwd_body_health_parts - the body parts: health, bones, damage from hits, healing by items, natural regeneration.
+--
+-- The health of every part (0..100) lives in the save block of the addon (addons.state). A part never kills the actor
+-- by itself: low health only gives penalties (gwd_body_health_fx). The "lethal" option is the one exception.
+
+local common = gwd_body_health_common
+
+-- [bone id] = part id; built from [bones] of the tuning file once the actor exists
+local bone_map = nil
+-- Name of the visual (model) the table was built for
+local bone_map_visual = nil
+-- Hits waiting for the next update, the health before the first of them, the types already reported as unknown
+local pending = {}
+local pending_health = 0
+local unknown_logged = {}
+-- [hit type] = name of the type (the keys of [hit_scale])
+local hit_names = nil
+-- The type of the last hit: actor_on_hit_callback has no type, actor_on_before_hit (same hit, before the armor) has
+local last_hit_type = nil
+local last_hit_time = 0
+-- The hit is over the limit that kills (lethal option): the kill is done on the next tick, not inside the hit callback
+local pending_kill = false
+-- Real time of the last regeneration step
+local regen_next = 0
+
+local HIT_FRESH_MS = 1000
+local REGEN_STEP_MS = 3000
+local MAX_PENDING = 16
+
+-- The runtime state is dropped on a new actor (level change, load): the bone ids belong to the actor model
+function reset_runtime()
+  bone_map = nil
+  bone_map_visual = nil
+  pending = {}
+  pending_health = 0
+  last_hit_type = nil
+  last_hit_time = 0
+  pending_kill = false
+  regen_next = 0
+end
+
+-- Table of the part healths, completed with the missing parts (a save of another set of parts or a hand-made one)
+local function parts_table()
+  local d = common.data()
+  if not d then
+    return nil
+  end
+  if type(d.parts) ~= "table" then
+    d.parts = {}
+  end
+  for _, id in ipairs(common.PARTS) do
+    if type(d.parts[id]) ~= "number" then
+      d.parts[id] = common.PART_MAX
+    end
+  end
+  return d.parts
+end
+
+function get(id)
+  local p = parts_table()
+  if not p then
+    return common.PART_MAX
+  end
+  return p[id] or common.PART_MAX
+end
+
+function set(id, value)
+  local p = parts_table()
+  if p and common.PART_SET[id] then
+    p[id] = common.clamp(value, 0, common.PART_MAX)
+  end
+end
+
+-- True when at least one part is damaged
+function any_hurt()
+  local p = parts_table()
+  if not p then
+    return false
+  end
+  for _, id in ipairs(common.PARTS) do
+    if p[id] < common.PART_MAX - 0.5 then
+      return true
+    end
+  end
+  return false
+end
+
+function reset_all()
+  for _, id in ipairs(common.PARTS) do
+    set(id, common.PART_MAX)
+  end
+  common.log("all parts restored")
+end
+
+-- Severity of the damage of a part: 0 at or above the threshold, 1 at zero health
+function severity(id)
+  local threshold = common.opt("limp_threshold")
+  local h = get(id)
+  if h >= threshold then
+    return 0
+  end
+  return common.clamp((threshold - h) / threshold, 0, 1)
+end
+
+local function build_bone_map()
+  bone_map = {}
+  local actor = db.actor
+  local ini = common.config()
+  if not actor or not ini or not ini:section_exist("bones") then
+    common.log("[bones] of %s not found: every hit goes to the torso", common.CONFIG_FILE)
+    return
+  end
+  local count = ini:line_count("bones")
+  local found = 0
+  for i = 0, count - 1 do
+    local ok, bone, part = ini:r_line("bones", i, "", "")
+    if ok and common.PART_SET[part] then
+      local bone_id = actor:get_bone_id(bone)
+      if bone_id and bone_id ~= MAX_U16_TYPE_SIZE then
+        bone_map[bone_id] = part
+        found = found + 1
+      else
+        common.log("bone '%s' (-> %s) is not in the actor model", bone, part)
+      end
+    elseif ok then
+      common.log("[bones] %s = %s: unknown part", bone, tostring(part))
+    end
+  end
+  common.log("bone map built: %d of %d bones", found, count)
+end
+
+local function hit_name(hit_type)
+  if not hit_names then
+    hit_names = {
+      [hit.burn] = "burn",
+      [hit.light_burn] = "light_burn",
+      [hit.shock] = "shock",
+      [hit.strike] = "strike",
+      [hit.wound] = "wound",
+      [hit.radiation] = "radiation",
+      [hit.telepatic] = "telepatic",
+      [hit.chemical_burn] = "chemical_burn",
+      [hit.explosion] = "explosion",
+      [hit.fire_wound] = "fire_wound"
+    }
+  end
+  return hit_names[hit_type]
+end
+
+-- Part by the bone of the hit; an unknown bone is the torso. The bone ids belong to the model of the actor and the model
+-- changes with the outfit, so the table is rebuilt when the name of the visual changes
+function part_by_bone(bone_index)
+  local visual = db.actor and db.actor:get_visual_name()
+  if type(visual) ~= "string" then
+    visual = ""
+  end
+  if not bone_map or visual ~= bone_map_visual then
+    bone_map_visual = visual
+    build_bone_map()
+  end
+  return bone_map[bone_index] or "torso"
+end
+
+local function notify(text)
+  addons.notify("default", {text = text, sound = false})
+end
+
+local function part_name(id)
+  return game.translate_string("st_gwd_bh_part_" .. id)
+end
+
+-- Take points from a part; tells the player once when a leg crosses the limp threshold
+function damage_part(id, points)
+  if not common.PART_SET[id] or points <= 0 then
+    return
+  end
+  local before = get(id)
+  set(id, before - points)
+  local after = get(id)
+  local threshold = common.opt("limp_threshold")
+  if (id == "l_leg" or id == "r_leg") and before >= threshold and after < threshold then
+    notify("st_gwd_bh_msg_limp")
+  end
+  if after <= 0 and (id == "head" or id == "torso") and common.opt("lethal_head_torso") then
+    pending_kill = true
+  end
+end
+
+-- actor_on_before_hit: only remembers the type of the hit (fire, explosion, radiation ...); it never cancels a hit
+function on_before_hit(shit, bone_id, flags)
+  if shit then
+    last_hit_type = shit.type
+    last_hit_time = time_global()
+  end
+end
+
+-- actor_on_hit_callback(obj, amount, local_direction, who, bone_index): `amount` is the power of the hit BEFORE the armor
+-- (the engine calls the callback before CActor::Hit -> CEntityCondition applies the outfit/helmet protection). So the
+-- hit is only queued here with the health the actor has right now (it is still the health before the hit); the real
+-- damage of the part is counted on the next update from the health that was actually lost (on_update).
+function on_hit(obj, amount, local_direction, who, bone_index)
+  if not common.enabled() or not db.actor or type(amount) ~= "number" or amount <= 0 then
+    return
+  end
+  -- A type older than a moment belongs to a hit that was cancelled: take the usual bullet then
+  local name = "fire_wound"
+  if last_hit_type ~= nil and time_global() - last_hit_time <= HIT_FRESH_MS then
+    name = hit_name(last_hit_type)
+    if not name then
+      -- A type that has no entry in [hit_scale] (physic_strike, wound_2 ...) counts as 0; told once per type
+      if not unknown_logged[last_hit_type] then
+        unknown_logged[last_hit_type] = true
+        common.log("hit type %s is not in [hit_scale]: ignored", tostring(last_hit_type))
+      end
+      last_hit_type = nil
+      return
+    end
+  end
+  last_hit_type = nil
+  local scale = common.cfg_num("hit_scale", name, 0)
+  if scale <= 0 then
+    return
+  end
+  if #pending == 0 then
+    pending_health = db.actor.health
+  end
+  if #pending < MAX_PENDING then
+    pending[#pending + 1] = {part = part_by_bone(bone_index), amount = amount, scale = scale, name = name}
+  end
+end
+
+-- Called every frame: turns the queued hits into the damage of the parts by the health the actor has really lost
+-- (armor, helmet and god mode are already counted in it: nothing lost - nothing taken from the parts)
+function on_update()
+  if #pending == 0 then
+    return
+  end
+  local queue = pending
+  pending = {}
+  if not common.enabled() or not db.actor then
+    return
+  end
+  -- Only a positive difference counts: healing or regeneration in the same frame can only hide a part of the loss
+  local lost = common.clamp((pending_health or 0) - db.actor.health, 0, 1)
+  if lost <= 0 then
+    return
+  end
+  local total = 0
+  for _, h in ipairs(queue) do
+    total = total + h.amount
+  end
+  local k = common.cfg_num("general", "hit_to_points", 120) * common.opt("damage_scale_pct") / 100
+  local min_points = common.cfg_num("general", "min_points", 0.5)
+  for _, h in ipairs(queue) do
+    -- The lost health is shared between the hits of the frame by their power
+    local points = lost * (h.amount / total) * k * h.scale * common.cfg_num("dmg_mult", h.part, 1)
+    if points >= min_points then
+      damage_part(h.part, points)
+      common.log("hit %s lost hp %.3f -> %s -%.1f (now %.1f)", h.name, lost, h.part, points, get(h.part))
+    end
+  end
+end
+
+-- Per the table of the items: [section] mode = worst | all, amount = points, parts = optional list of part ids
+function on_item_use(obj, section)
+  if not common.enabled() or not section then
+    return
+  end
+  local ini = ini_file(common.ITEMS_FILE)
+  if not ini or not ini:section_exist(section) then
+    return
+  end
+  local amount = ini:r_float_ex(section, "amount") or 0
+  if amount <= 0 then
+    return
+  end
+  local mode = ini:r_string_ex(section, "mode") or "worst"
+  local list = {}
+  local names = ini:r_string_ex(section, "parts")
+  if type(names) == "string" and names ~= "" then
+    for id in string.gmatch(names, "[^,%s]+") do
+      if common.PART_SET[id] then
+        list[#list + 1] = id
+      end
+    end
+  else
+    list = common.PARTS
+  end
+  local healed = {}
+  if mode == "all" then
+    for _, id in ipairs(list) do
+      if get(id) < common.PART_MAX then
+        set(id, get(id) + amount)
+        healed[#healed + 1] = id
+      end
+    end
+  else
+    -- The most damaged part among the allowed ones
+    local worst = nil
+    for _, id in ipairs(list) do
+      if get(id) < common.PART_MAX and (not worst or get(id) < get(worst)) then
+        worst = id
+      end
+    end
+    if worst then
+      set(worst, get(worst) + amount)
+      healed[1] = worst
+    end
+  end
+  if #healed == 0 then
+    notify("st_gwd_bh_msg_no_part")
+    return
+  end
+  local names_text = {}
+  for _, id in ipairs(healed) do
+    names_text[#names_text + 1] = part_name(id)
+  end
+  notify(strformat(game.translate_string("st_gwd_bh_msg_healed"), table.concat(names_text, ", ")))
+  common.log("%s healed %s by %.1f", section, table.concat(healed, ","), amount)
+end
+
+-- Natural regeneration by the game time (sleep and waiting count too); paused while the actor bleeds
+local function regen()
+  local d = common.data()
+  if not d then
+    return
+  end
+  local now = game.get_game_time()
+  local last = d.regen_t and utils.CTime_from_table(d.regen_t) or nil
+  d.regen_t = utils.CTime_to_table(now)
+  if not last or not common.opt("regen_enable") then
+    return
+  end
+  if db.actor.bleeding > 0 then
+    return
+  end
+  local minutes = now:diffSec(last) / 60
+  if minutes <= 0 then
+    return
+  end
+  -- A day at most: a broken clock must not heal everything at once
+  minutes = common.clamp(minutes, 0, 24 * 60)
+  local gain = minutes * common.opt("regen_per_hour") / 60
+  if gain <= 0 then
+    return
+  end
+  for _, id in ipairs(common.PARTS) do
+    local h = get(id)
+    if h < common.PART_MAX then
+      set(id, h + gain)
+    end
+  end
+end
+
+-- Called every second or so from the update of the actor
+function tick()
+  if not db.actor or not common.enabled() then
+    return
+  end
+  if pending_kill then
+    pending_kill = false
+    if common.opt("lethal_head_torso") and db.actor:alive() then
+      common.log("head or torso is at zero: the actor dies (lethal mode)")
+      db.actor:kill(db.actor)
+      return
+    end
+  end
+  local now = time_global()
+  if now >= regen_next then
+    regen_next = now + REGEN_STEP_MS
+    regen()
+  end
+end

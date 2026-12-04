@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Строки аддона gwd_body_health (русский). Те же id должны быть в text\eng\: отката на другой язык нет.
+  Подписи опций - ui_mm_<id опции>, подсказки - ui_mm_<id опции>_hint, подпись вкладки - ui_mm_gwd_body_health,
+  пункты списка - ui_mm_list_<id опции>_item_<значение>.
+-->
+<string_table>
+    <string id="ui_mm_gwd_body_health">
+        <text>Здоровье тела</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_enable">
+        <text>Здоровье по частям тела</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_enable_hint">
+        <text>Урон считается по частям тела (голова, торс, руки, ноги); повреждённые части дают штрафы. Выключено: ничего не считается, все штрафы снимаются.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_hud_mode">
+        <text>Индикатор тела на экране</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_hud_mode_hint">
+        <text>Шесть цветных блоков: зелёный - здорова, жёлтый - ранена, красный - тяжело ранена, тёмно-красный - часть выбита.</text>
+    </string>
+    <string id="ui_mm_list_gwd_body_health_hud_mode_item_always">
+        <text>Всегда</text>
+    </string>
+    <string id="ui_mm_list_gwd_body_health_hud_mode_item_hurt">
+        <text>При ранении</text>
+    </string>
+    <string id="ui_mm_list_gwd_body_health_hud_mode_item_off">
+        <text>Выключен</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_limp_threshold">
+        <text>Штрафы начинаются ниже, % части</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_limp_threshold_hint">
+        <text>У части со здоровьем ниже этого значения появляется штраф; к нулю здоровья он растёт до полного.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_limp_strength_pct">
+        <text>Сила штрафа от ног, %</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_limp_strength_pct_hint">
+        <text>Насколько раненая нога замедляет бег, спринт и прыжок. 0 - хромоты нет совсем; при выбитой ноге прыжка нет.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_tremor_enable">
+        <text>Тряска рук</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_tremor_enable_hint">
+        <text>Раненые руки трясут камеру при прицеливании.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_tremor_strength_pct">
+        <text>Частота тряски рук, %</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_tremor_strength_pct_hint">
+        <text>Как часто трясётся камера при прицеливании с раненными руками.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_head_effect">
+        <text>Размытие от раны головы</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_head_effect_hint">
+        <text>Раненая голова время от времени размывает экран (чем тяжелее рана - тем чаще).</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_torso_weight_penalty">
+        <text>Рана торса снижает переносимый вес</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_torso_weight_penalty_hint">
+        <text>Раненый торс уменьшает вес, который можно нести до перегруза.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_regen_enable">
+        <text>Части восстанавливаются сами</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_regen_enable_hint">
+        <text>Медленно, по игровому времени; пока идёт кровотечение - не восстанавливаются.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_regen_per_hour">
+        <text>Восстановление, очков за игровой час</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_regen_per_hour_hint">
+        <text>Сколько из 100 очков возвращает каждая раненая часть за игровой час (30 - это 0,5 за игровую минуту).</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_damage_scale_pct">
+        <text>Урон по частям, %</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_damage_scale_pct_hint">
+        <text>Какая доля получаемого урона идёт в части тела. Шкала здоровья при этом не меняется.</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_lethal_head_torso">
+        <text>Жёсткий режим: смерть от головы или торса</text>
+    </string>
+    <string id="ui_mm_gwd_body_health_lethal_head_torso_hint">
+        <text>Голова или торс на нуле убивают, даже если шкала здоровья не пуста. Выключено: часть тела даёт только штрафы.</text>
+    </string>
+    <string id="st_gwd_bh_part_head">
+        <text>голова</text>
+    </string>
+    <string id="st_gwd_bh_part_torso">
+        <text>торс</text>
+    </string>
+    <string id="st_gwd_bh_part_l_arm">
+        <text>левая рука</text>
+    </string>
+    <string id="st_gwd_bh_part_r_arm">
+        <text>правая рука</text>
+    </string>
+    <string id="st_gwd_bh_part_l_leg">
+        <text>левая нога</text>
+    </string>
+    <string id="st_gwd_bh_part_r_leg">
+        <text>правая нога</text>
+    </string>
+    <string id="st_gwd_bh_msg_limp">
+        <text>Нога тяжело ранена: вы хромаете.</text>
+    </string>
+    <string id="st_gwd_bh_msg_healed">
+        <text>Обработано: %s.</text>
+    </string>
+    <string id="st_gwd_bh_msg_no_part">
+        <text>Ни одна часть тела не нуждалась в лечении.</text>
+    </string>
+    <string id="st_gwd_bh_cmd_hurt_help">
+        <text>Ранить часть тела: gwd_body_health_hurt head|torso|l_arm|r_arm|l_leg|r_leg ОЧКИ (для проверки).</text>
+    </string>
+    <string id="st_gwd_bh_cmd_reset_help">
+        <text>Вернуть всем частям тела полное здоровье (для проверки).</text>
+    </string>
+</string_table>

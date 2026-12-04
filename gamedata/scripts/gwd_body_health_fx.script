@@ -1,0 +1,226 @@
+-- gwd_body_health_fx - the penalties of the damaged parts: legs (run, sprint, jump), torso (carry weight), arms (shaking
+-- while aiming), head (blur of the vision).
+--
+-- The actor modifiers (run, sprint, jump, max walk weight) are changed ONLY by deltas. The engine reads the base values
+-- from the ltx when the actor spawns, other systems (other addons) change the same values by deltas too, so:
+--   * the delta the addon has added is remembered in `applied` and taken back exactly (revert), never "set to the base";
+--   * the delta is not saved: after a load or a level change the actor is new, the base is fresh (reset_runtime).
+
+local common = gwd_body_health_common
+local parts = gwd_body_health_parts
+
+-- [stat] = {get, set} of the script_game_object of the actor
+local STATS = {
+  run = {get = "get_actor_run_coef", set = "set_actor_run_coef"},
+  sprint = {get = "get_actor_sprint_koef", set = "set_actor_sprint_koef"},
+  jump = {get = "get_actor_jump_speed", set = "set_actor_jump_speed"},
+  weight = {get = "get_actor_max_walk_weight", set = "set_actor_max_walk_weight"}
+}
+
+-- Delta that the addon has added to a stat and the part of the base it was calculated for
+local applied = {run = 0, sprint = 0, jump = 0, weight = 0}
+local applied_frac = {run = 0, sprint = 0, jump = 0, weight = 0}
+
+-- Ids of the effectors of the addon (the engine keeps them by id)
+local CAM_TREMOR_ID = 98901
+local CAM_HEAD_ID = 98902
+local PPE_HEAD_ID = 98903
+local CAM_TREMOR = "camera_effects\\scope_shake.anm"
+local CAM_HEAD = "camera_effects\\shell_shock.anm"
+local PPE_HEAD = "snd_shock.ppe"
+
+local zoomed = false
+-- Id of the weapon that was zoomed in
+local zoomed_id = nil
+local next_tremor = 0
+local next_head = 0
+local effectors_used = false
+
+-- Ask the stat to be (1 - frac) of the base. fixed_base: the amount (kg) the delta is counted from instead of the
+-- current value of the stat. The delta is recalculated only when frac changes: between the changes whatever other
+-- systems add on top stays untouched.
+local function set_fraction(key, frac, fixed_base)
+  local actor = db.actor
+  if not actor then
+    return
+  end
+  frac = math.floor(frac * 100 + 0.5) / 100
+  if frac == applied_frac[key] then
+    return
+  end
+  local stat = STATS[key]
+  local current = actor[stat.get](actor)
+  if type(current) ~= "number" then
+    return
+  end
+  local base = fixed_base or (current - applied[key])
+  local delta = -frac * base
+  actor[stat.set](actor, current - applied[key] + delta)
+  applied[key] = delta
+  applied_frac[key] = frac
+end
+
+-- Give back everything the addon has added. With no actor (level change) only the memory is cleared
+function revert()
+  local actor = db.actor
+  for key, stat in pairs(STATS) do
+    if actor and applied[key] ~= 0 then
+      actor[stat.set](actor, actor[stat.get](actor) - applied[key])
+    end
+    applied[key] = 0
+    applied_frac[key] = 0
+  end
+  if actor and effectors_used then
+    level.remove_cam_effector(CAM_TREMOR_ID)
+    level.remove_cam_effector(CAM_HEAD_ID)
+    level.remove_pp_effector(PPE_HEAD_ID)
+  end
+  effectors_used = false
+end
+
+-- New actor (first update after a spawn or a load): the base values are fresh, the old deltas are gone with the old actor
+function reset_runtime()
+  for key in pairs(STATS) do
+    applied[key] = 0
+    applied_frac[key] = 0
+  end
+  zoomed = false
+  zoomed_id = nil
+  next_tremor = 0
+  next_head = 0
+  effectors_used = false
+end
+
+function on_zoom_in(obj)
+  local item = db.actor and db.actor:active_item()
+  if item then
+    zoomed = true
+    zoomed_id = item:id()
+  end
+end
+
+function on_zoom_out(obj)
+  zoomed = false
+  zoomed_id = nil
+end
+
+-- Other addons (gwd_skills) change the same stats by deltas, so after they take their bonus back the sum can fall too
+-- low. Jump: never below 0 (the delta of the addon is reduced until the sum is 0). Run and sprint: never below 10% of
+-- the base (the base is the current value without the delta of the addon).
+local MIN_MOVE_FRAC = 0.1
+
+local function floor_stat(key, minimum)
+  local actor = db.actor
+  local stat = STATS[key]
+  local current = actor[stat.get](actor)
+  if type(current) ~= "number" or applied[key] == 0 then
+    return
+  end
+  local lowest = minimum
+  if key ~= "jump" then
+    lowest = MIN_MOVE_FRAC * math.max(current - applied[key], 0)
+  end
+  if current < lowest then
+    actor[stat.set](actor, lowest)
+    applied[key] = applied[key] + (lowest - current)
+  end
+end
+
+function guard_stats()
+  if not db.actor then
+    return
+  end
+  floor_stat("jump", 0)
+  floor_stat("run", 0)
+  floor_stat("sprint", 0)
+end
+
+-- Two legs: the worse one counts in full, the other one by half
+local function pair_severity(a, b)
+  local hi, lo = math.max(a, b), math.min(a, b)
+  return common.clamp(hi + 0.5 * lo, 0, 1)
+end
+
+-- Seconds between two shakes / blurs: from `slow` (a bit damaged) to `fast` (the part is gone)
+local function interval_ms(slow, fast, severity)
+  return (slow + (fast - slow) * severity) * 1000
+end
+
+local function update_legs()
+  local sl = parts.severity("l_leg")
+  local sr = parts.severity("r_leg")
+  local s = pair_severity(sl, sr)
+  local k = common.opt("limp_strength_pct") / 100
+  set_fraction("run", math.min(common.cfg_num("fx", "run_max", 0.4) * s * k, 0.7))
+  set_fraction("sprint", math.min(common.cfg_num("fx", "sprint_max", 0.6) * s * k, 0.85))
+  -- A leg at zero: no jump at all (the jump speed is 0)
+  local jump = common.cfg_num("fx", "jump_max", 0.35) * s * k
+  if (parts.get("l_leg") <= 0 or parts.get("r_leg") <= 0) and k > 0 then
+    jump = 1
+  end
+  set_fraction("jump", math.min(jump, 1))
+end
+
+local function update_torso()
+  local frac = 0
+  if common.opt("torso_weight_penalty") then
+    frac = parts.severity("torso")
+  end
+  local kg = common.cfg_num("fx", "weight_max_kg", 15)
+  set_fraction("weight", frac, kg)
+end
+
+local function update_arms(now)
+  if not (common.opt("tremor_enable") and zoomed) or now < next_tremor then
+    return
+  end
+  local s = pair_severity(parts.severity("l_arm"), parts.severity("r_arm"))
+  if s <= 0 then
+    return
+  end
+  level.add_cam_effector(CAM_TREMOR, CAM_TREMOR_ID, false, "")
+  effectors_used = true
+  local strength = common.opt("tremor_strength_pct") / 100
+  next_tremor = now + interval_ms(common.cfg_num("fx", "tremor_slow_s", 8), common.cfg_num("fx", "tremor_fast_s", 2), s) / strength
+end
+
+local function update_head(now)
+  if not common.opt("head_effect") or now < next_head then
+    return
+  end
+  local s = parts.severity("head")
+  if s <= 0 then
+    return
+  end
+  level.add_pp_effector(PPE_HEAD, PPE_HEAD_ID, false)
+  if s >= common.cfg_num("fx", "head_shock_severity", 0.75) then
+    level.add_cam_effector(CAM_HEAD, CAM_HEAD_ID, false, "")
+  end
+  effectors_used = true
+  next_head = now + interval_ms(common.cfg_num("fx", "head_slow_s", 40), common.cfg_num("fx", "head_fast_s", 12), s)
+end
+
+-- Called every second or so from the update of the actor
+function tick()
+  if not db.actor then
+    return
+  end
+  if not common.enabled() then
+    revert()
+    return
+  end
+  update_legs()
+  guard_stats()
+  -- The aiming flag must match the real state: the weapon may be put away or swapped without a zoom_out event
+  if zoomed then
+    local item = db.actor:active_item()
+    if not item or item:id() ~= zoomed_id then
+      zoomed = false
+      zoomed_id = nil
+    end
+  end
+  update_torso()
+  local now = time_global()
+  update_arms(now)
+  update_head(now)
+end

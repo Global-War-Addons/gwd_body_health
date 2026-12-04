@@ -1,0 +1,11 @@
+<w>
+    <!-- HUD widget of gwd_body_health (addons.register_hud_widget, window 1024x768): the body as six colored blocks, bottom-left.
+         The blocks use the white texture of the base; the color is set from Lua (gwd_body_health_hud). Order on the screen:
+         head, torso between the arms, legs under the torso. The 16:9 variant is gwd_body_health_16.xml. -->
+    <gwd_bh_head x="40" y="640" width="14" height="14" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_head>
+    <gwd_bh_torso x="38" y="656" width="18" height="26" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_torso>
+    <gwd_bh_l_arm x="24" y="656" width="12" height="26" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_l_arm>
+    <gwd_bh_r_arm x="58" y="656" width="12" height="26" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_r_arm>
+    <gwd_bh_l_leg x="38" y="684" width="8" height="30" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_l_leg>
+    <gwd_bh_r_leg x="48" y="684" width="8" height="30" stretch="1"><texture a="230" r="80" g="200" b="80">ui\gw_music_white</texture></gwd_bh_r_leg>
+</w>

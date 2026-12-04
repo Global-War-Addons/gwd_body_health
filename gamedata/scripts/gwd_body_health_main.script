@@ -1,0 +1,159 @@
+-- gwd_body_health_main - entry of the gwd_body_health addon (health by body parts).
+--
+-- A hit goes to the part of the body by the bone (gwd_body_health_parts), the damaged parts give penalties
+-- (gwd_body_health_fx), the health of the parts is shown by the HUD widget (gwd_body_health_hud).
+-- Only the deltas of the actor modifiers are changed and they are taken back in on_unload.
+
+local common = gwd_body_health_common
+local parts = gwd_body_health_parts
+local fx = gwd_body_health_fx
+local hud = gwd_body_health_hud
+
+local CMD_HURT = common.ADDON_ID .. "_hurt"
+local CMD_RESET = common.ADDON_ID .. "_reset"
+
+local function id(name)
+  return common.ADDON_ID .. "_" .. name
+end
+
+-- The options of the tab (captions: ui_mm_<id of the option> in st_gwd_body_health.xml)
+local function register_options()
+  addons.options.register_tab({id = common.OPT_TAB, order = common.OPT_TAB_ORDER})
+  local O = common.OPT
+  for _, name in ipairs({"enable", "tremor_enable", "head_effect", "torso_weight_penalty", "regen_enable", "lethal_head_torso"}) do
+    addons.options.register(common.OPT_TAB, {id = id(name), typ = "check", default = O[name].default})
+  end
+  addons.options.register(
+    common.OPT_TAB,
+    {id = id("hud_mode"), typ = "list", default = O.hud_mode.default, list = {"always", "hurt", "off"}}
+  )
+  for _, name in ipairs({"limp_threshold", "limp_strength_pct", "tremor_strength_pct", "regen_per_hour", "damage_scale_pct"}) do
+    addons.options.register(
+      common.OPT_TAB,
+      {id = id(name), typ = "track", default = O[name].default, min = O[name].min, max = O[name].max}
+    )
+  end
+end
+
+-- Test command: gwd_body_health_hurt <part> <points>
+local function cmd_hurt(args)
+  if not db.actor then
+    common.log("%s: no game", CMD_HURT)
+    return
+  end
+  local part, points = string.match(args or "", "^%s*(%S+)%s+(%S+)")
+  points = tonumber(points)
+  if not part or not points or not common.PART_SET[part] then
+    common.log("%s: usage %s head|torso|l_arm|r_arm|l_leg|r_leg <points>", CMD_HURT, CMD_HURT)
+    return
+  end
+  parts.damage_part(part, points)
+  common.log("%s: %s is %.1f", CMD_HURT, part, parts.get(part))
+end
+
+local function cmd_reset()
+  parts.reset_all()
+end
+
+-- A new actor (spawn, load, new level): the base values are fresh, drop what was remembered about the old one
+local function on_first_update()
+  parts.reset_runtime()
+  fx.reset_runtime()
+  common.log("first update: parts %s", common.enabled() and "tracked" or "off (option)")
+end
+
+-- The old actor is going away: nothing to give back to it (its modifiers go with it), only forget
+local function on_net_destroy()
+  parts.reset_runtime()
+  fx.reset_runtime()
+end
+
+local function on_before_death()
+  fx.revert()
+end
+
+local function on_update_slow()
+  parts.tick()
+  fx.tick()
+end
+
+local function on_hit(obj, amount, local_direction, who, bone_index)
+  parts.on_hit(obj, amount, local_direction, who, bone_index)
+end
+
+local function on_before_hit(shit, bone_id, flags)
+  parts.on_before_hit(shit, bone_id, flags)
+end
+
+-- Every frame: the queued hits become the damage of the parts by the health that was really lost (see parts.on_update)
+local function on_update()
+  parts.on_update()
+end
+
+local function on_item_use(obj, section)
+  parts.on_item_use(obj, section)
+end
+
+local function on_zoom_in(obj)
+  fx.on_zoom_in(obj)
+end
+
+local function on_zoom_out(obj)
+  fx.on_zoom_out(obj)
+end
+
+local subscribed = false
+
+-- on_load runs in every Lua state (main menu included): registrations only, no game yet
+function on_load(ctx)
+  common.log("on_load: version %s", ctx.version)
+  register_options()
+  hud.register()
+  addons.state(ctx.id, {
+    version = common.STATE_VERSION,
+    default = function()
+      local p = {}
+      for _, part in ipairs(common.PARTS) do
+        p[part] = common.PART_MAX
+      end
+      return {parts = p}
+    end
+  })
+  addons.register_command(CMD_HURT, cmd_hurt, "st_gwd_bh_cmd_hurt_help")
+  addons.register_command(CMD_RESET, cmd_reset, "st_gwd_bh_cmd_reset_help")
+
+  RegisterScriptCallback("actor_on_first_update", on_first_update)
+  RegisterScriptCallback("actor_on_net_destroy", on_net_destroy)
+  RegisterScriptCallback("actor_on_before_death", on_before_death)
+  RegisterScriptCallback("actor_on_update_slow", on_update_slow)
+  RegisterScriptCallback("actor_on_before_hit", on_before_hit)
+  RegisterScriptCallback("actor_on_hit_callback", on_hit)
+  RegisterScriptCallback("actor_on_item_use", on_item_use)
+  RegisterScriptCallback("actor_on_weapon_zoom_in", on_zoom_in)
+  RegisterScriptCallback("actor_on_weapon_zoom_out", on_zoom_out)
+  RegisterScriptCallback("actor_on_update", on_update)
+  subscribed = true
+end
+
+-- Take everything back: the modifiers of the actor, the effectors, the subscriptions, the widget, the commands.
+-- The health of the parts stays in the save block (addons.state): the block of an unloaded addon is kept as it is.
+function on_unload(ctx)
+  common.log("on_unload")
+  if subscribed then
+    UnregisterScriptCallback("actor_on_first_update", on_first_update)
+    UnregisterScriptCallback("actor_on_net_destroy", on_net_destroy)
+    UnregisterScriptCallback("actor_on_before_death", on_before_death)
+    UnregisterScriptCallback("actor_on_update_slow", on_update_slow)
+    UnregisterScriptCallback("actor_on_before_hit", on_before_hit)
+    UnregisterScriptCallback("actor_on_hit_callback", on_hit)
+    UnregisterScriptCallback("actor_on_item_use", on_item_use)
+    UnregisterScriptCallback("actor_on_weapon_zoom_in", on_zoom_in)
+    UnregisterScriptCallback("actor_on_weapon_zoom_out", on_zoom_out)
+    UnregisterScriptCallback("actor_on_update", on_update)
+    subscribed = false
+  end
+  fx.revert()
+  hud.unregister()
+  addons.unregister_command(CMD_HURT)
+  addons.unregister_command(CMD_RESET)
+end
